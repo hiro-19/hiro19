@@ -1,0 +1,21 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+# Integrity manifests describe exact third-party bytes, including license newlines.
+library/**/vendor/** -text
+template-library/**/vendor/** -text
+# NOTE (hiro19 存档): 上游 openmotion 将以下媒体路径用 Git LFS 管理。
+# 本存档未上传 LFS 对象（272 个演示媒体 ~536MB，以 133 字节 LFS 指针文本入库，
+# 指针内保留上游 oid 可回上游仓库取回真身），故移除 lfs filter 声明使本仓库保持无 LFS。
+library/templates/catalog/*/source/assets/lfs/** -text
+docs/readme/**/*.mp4 -text
+examples/**/*.mp4 -text
+library/**/*.mp4 -text
+library/**/*.motion -text
+studio/preview-media/* -text
+
+# Preserve exact hash-pinned upstream license bytes, including original whitespace.
+tests/fixtures/fonts/OFL.txt -text -whitespace
+
+# Preserve upstream whitespace in hash-pinned catalog project dependencies.
+library/templates/catalog/*/source/assets/gsap.min.js -whitespace
+library/templates/catalog/*/source/assets/OFL-caveat.txt -whitespace

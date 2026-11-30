@@ -1,0 +1,5 @@
+﻿[hiro19 archive: LFS asset omitted — pointer replaced with stub to keep this repo LFS-free]
+Upstream: nexu-io/openmotion (Git LFS)
+oid sha256: 
+size 128237
+Restore: clone https://github.com/nexu-io/openmotion and run 'git lfs pull'
