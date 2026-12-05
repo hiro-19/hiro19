@@ -1,0 +1,372 @@
+[
+  {
+    "id": "quickstart",
+    "title": "快速开始",
+    "group": "开始使用",
+    "paths": [],
+    "keywords": [
+      "首次",
+      "入门"
+    ]
+  },
+  {
+    "id": "extensions",
+    "title": "可选扩展",
+    "group": "配置",
+    "paths": [
+      "/system/extensions"
+    ],
+    "keywords": [
+      "选装",
+      "安装",
+      "数据包",
+      "白盒",
+      "REA"
+    ]
+  },
+  {
+    "id": "llm",
+    "title": "模型配置",
+    "group": "配置",
+    "paths": [
+      "/system/llm"
+    ],
+    "keywords": [
+      "LLM",
+      "代理",
+      "thinking",
+      "上下文",
+      "SSE"
+    ]
+  },
+  {
+    "id": "llm-retry",
+    "title": "重试与故障转移",
+    "group": "配置",
+    "paths": [],
+    "keywords": [
+      "SDK",
+      "429",
+      "空响应",
+      "熔断",
+      "退避"
+    ]
+  },
+  {
+    "id": "agents",
+    "title": "数字员工",
+    "group": "配置",
+    "paths": [
+      "/system/agents"
+    ],
+    "keywords": [
+      "提示词",
+      "触发器",
+      "Worker"
+    ]
+  },
+  {
+    "id": "mcp",
+    "title": "MCP",
+    "group": "配置",
+    "paths": [
+      "/system/mcp"
+    ],
+    "keywords": [
+      "工具授权",
+      "连接服务"
+    ]
+  },
+  {
+    "id": "skills",
+    "title": "Skill",
+    "group": "配置",
+    "paths": [
+      "/system/skills"
+    ],
+    "keywords": [
+      "技能",
+      "压缩包"
+    ]
+  },
+  {
+    "id": "tools",
+    "title": "工具",
+    "group": "配置",
+    "paths": [
+      "/system/tools",
+      "/function/commands"
+    ],
+    "keywords": [
+      "shell",
+      "脚本",
+      "命令"
+    ]
+  },
+  {
+    "id": "tasks",
+    "title": "对话与任务",
+    "group": "任务与结果",
+    "paths": [
+      "/chat",
+      "/function/tasks"
+    ],
+    "keywords": [
+      "批量",
+      "并发",
+      "超时",
+      "模板",
+      "暂停",
+      "停止"
+    ]
+  },
+  {
+    "id": "modeling",
+    "title": "业务建模",
+    "group": "任务与结果",
+    "paths": [
+      "/function/business-models"
+    ],
+    "keywords": [
+      "后台",
+      "系统入口",
+      "草稿"
+    ]
+  },
+  {
+    "id": "browser",
+    "title": "任务浏览器",
+    "group": "任务与结果",
+    "paths": [],
+    "keywords": [
+      "登录",
+      "Cookie",
+      "Session",
+      "账号",
+      "人机接管"
+    ]
+  },
+  {
+    "id": "findings",
+    "title": "发现、路径与复测",
+    "group": "任务与结果",
+    "paths": [
+      "/function/findings"
+    ],
+    "keywords": [
+      "漏洞",
+      "报告",
+      "链路",
+      "证据"
+    ]
+  },
+  {
+    "id": "assets",
+    "title": "资产与范围",
+    "group": "任务与结果",
+    "paths": [
+      "/function/assets",
+      "/function/sync"
+    ],
+    "keywords": [
+      "企业",
+      "ICP",
+      "CIDR",
+      "导入"
+    ]
+  },
+  {
+    "id": "traffic",
+    "title": "流量与证据",
+    "group": "任务与结果",
+    "paths": [
+      "/function/traffic"
+    ],
+    "keywords": [
+      "MITM",
+      "请求",
+      "响应",
+      "绑定"
+    ]
+  },
+  {
+    "id": "fingerprints",
+    "title": "指纹管理",
+    "group": "配置",
+    "paths": [
+      "/system/fingerprints"
+    ],
+    "keywords": [
+      "产品识别",
+      "规则"
+    ]
+  },
+  {
+    "id": "pocs",
+    "title": "PoC 知识库",
+    "group": "配置",
+    "paths": [
+      "/system/pocs"
+    ],
+    "keywords": [
+      "指纹关联",
+      "候选",
+      "漏洞模板"
+    ]
+  },
+  {
+    "id": "experiences",
+    "title": "经验库与共演编排",
+    "group": "配置",
+    "paths": [
+      "/system/experiences"
+    ],
+    "keywords": [
+      "共演",
+      "回环",
+      "经验",
+      "跨任务",
+      "匹配",
+      "采用",
+      "沉淀",
+      "执行校准",
+      "独立复核",
+      "CEMA"
+    ]
+  },
+  {
+    "id": "reverse",
+    "title": "逆向与代码分析",
+    "group": "配置",
+    "paths": [
+      "/system/reverse"
+    ],
+    "keywords": [
+      "JS",
+      "白盒",
+      "源码"
+    ]
+  },
+  {
+    "id": "network",
+    "title": "跳板通道",
+    "group": "配置",
+    "paths": [],
+    "keywords": [
+      "连接器",
+      "多跳",
+      "现场",
+      "代理"
+    ]
+  },
+  {
+    "id": "notifications",
+    "title": "通知",
+    "group": "配置",
+    "paths": [
+      "/system/notify"
+    ],
+    "keywords": [
+      "邮件",
+      "SMTP",
+      "高危",
+      "铃声",
+      "Webhook"
+    ]
+  },
+  {
+    "id": "intercept",
+    "title": "拦截与审批",
+    "group": "配置",
+    "paths": [
+      "/system/intercept"
+    ],
+    "keywords": [
+      "ALLOW",
+      "ASK",
+      "DENY",
+      "规则"
+    ]
+  },
+  {
+    "id": "settings",
+    "title": "系统配置",
+    "group": "维护",
+    "paths": [
+      "/system/settings"
+    ],
+    "keywords": [
+      "运行预算",
+      "搜索",
+      "Python",
+      "更新"
+    ]
+  },
+  {
+    "id": "workspace",
+    "title": "工作空间",
+    "group": "维护",
+    "paths": [
+      "/function/workspace"
+    ],
+    "keywords": [
+      "占用",
+      "清理",
+      "产物",
+      "文件"
+    ]
+  },
+  {
+    "id": "trace",
+    "title": "Trace 与日志",
+    "group": "维护",
+    "paths": [
+      "/function/llm-records",
+      "/system/logs"
+    ],
+    "keywords": [
+      "Token",
+      "原文",
+      "排错"
+    ]
+  },
+  {
+    "id": "dashboard",
+    "title": "仪表盘",
+    "group": "开始使用",
+    "paths": [
+      "/dashboard"
+    ],
+    "keywords": [
+      "Token",
+      "缓存",
+      "统计"
+    ]
+  },
+  {
+    "id": "account",
+    "title": "账户与外观",
+    "group": "维护",
+    "paths": [
+      "/system/account",
+      "/system/appearance"
+    ],
+    "keywords": [
+      "用户名",
+      "密码",
+      "主题"
+    ]
+  },
+  {
+    "id": "troubleshooting",
+    "title": "常见问题",
+    "group": "维护",
+    "paths": [],
+    "keywords": [
+      "无反馈",
+      "无流量",
+      "连接失败",
+      "空报告"
+    ]
+  }
+]

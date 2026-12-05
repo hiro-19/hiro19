@@ -1,0 +1,33 @@
+{
+  "source_version": "2026-11-20.984b7bb44ba25464672e1d05a2e7fae4e2410e7ff544f7ba05107a35ff77fe2e",
+  "translations": {
+    "en": {
+      "content_hash": "26c4df756034d0351813421568ab4005b0725911a6c65e4af4d82a3f0e5b542b",
+      "status": "machine-translated"
+    },
+    "ja": {
+      "content_hash": "52ed05a5225e7dcbda28b427e109a17b5f6e1514c58ec62f29fc50638ecac5b7",
+      "status": "machine-translated"
+    },
+    "ko": {
+      "content_hash": "7850cb338185a796832bdddd31580d3bad669693dc945864c865550260148489",
+      "status": "machine-translated"
+    },
+    "ar": {
+      "content_hash": "9dd1af1e46708dd7cc96925b2775bb1be81a87cb7eed829d6526bcb9ac199f57",
+      "status": "machine-translated"
+    },
+    "es": {
+      "content_hash": "94a98edd7ee4a59e1a3abb9aacc6b0cd7b22cee5c11bd24341e5d71644d4ee13",
+      "status": "machine-translated"
+    },
+    "el": {
+      "content_hash": "814f951940a928822498e022614ec853c5c784a5eb88f5933cd0d4ab157cc282",
+      "status": "machine-translated"
+    },
+    "hi": {
+      "content_hash": "d0a8d6f775b5f0a9c30e5dbac6c351cf1271e54e3f6af939df73e24a9f71c610",
+      "status": "machine-translated"
+    }
+  }
+}

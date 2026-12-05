@@ -1,0 +1,10 @@
+.employee-avatar-frame{position:relative;display:inline-block;flex-shrink:0;width:36px;height:36px;overflow:hidden;border-radius:50%!important;background-image:none!important;filter:none!important;isolation:isolate}
+.employee-avatar-ink{position:absolute;inset:4%;border-radius:inherit;background-image:url('/team/employee-portraits-v2.png');background-size:400% 500%;background-repeat:no-repeat}
+.employee-avatar-mark{position:absolute;inset:0;display:grid;place-items:center;font-size:11px;font-weight:650;color:#26364a;letter-spacing:-.03em}
+.integrated-member .employee-avatar-frame{filter:none!important}
+
+.employee-avatar-frame{--employee-avatar-size:36px;width:var(--employee-avatar-size)!important;height:var(--employee-avatar-size)!important;min-width:var(--employee-avatar-size);max-width:var(--employee-avatar-size);min-height:var(--employee-avatar-size);max-height:var(--employee-avatar-size);flex:0 0 var(--employee-avatar-size)!important;align-self:flex-start;box-sizing:border-box}
+.employee-portrait.employee-avatar-frame{--employee-avatar-size:38px}
+.team-message .employee-avatar-frame,.team-tool-batch>.employee-avatar-frame{--employee-avatar-size:31px}
+.team-task-workspace .employee-avatar-frame{--employee-avatar-size:35px}
+.team-task-workspace .integrated-member .employee-avatar-frame{--employee-avatar-size:23px;align-self:center}

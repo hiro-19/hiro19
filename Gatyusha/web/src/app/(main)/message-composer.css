@@ -1,0 +1,26 @@
+/* Task chat and platform chat share the same input surface and controls. */
+.studio-composer-shell{border:1px solid var(--border);border-radius:1.15rem;background:var(--card);box-shadow:0 8px 24px -18px oklch(.1 .03 270 / 22%)}
+.team-room .team-composer.studio-composer-shell{width:calc(100% - 32px);max-width:none;margin:10px 16px 16px;padding:0;flex-shrink:0}
+.team-room .studio-composer{padding:14px 16px 12px;min-width:0}
+.team-room .studio-composer-body .studio-message-input{display:block;field-sizing:content;width:100%;min-width:0;min-height:72px;max-height:180px;overflow-y:auto;padding:6px 0 12px;resize:none;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;font-size:14px;line-height:1.65;color:var(--foreground)}
+.team-room .studio-composer-body .studio-message-input:focus-visible{outline:none!important}
+.team-room .studio-composer-toolbar [data-slot="button"]{display:grid;place-items:center;width:32px;height:32px;min-height:32px;flex:none;padding:0;border-radius:8px;color:var(--muted-foreground)}
+.team-room .studio-composer-toolbar [data-slot="button"] svg{width:16px;height:16px}
+.team-room .studio-composer-toolbar .team-send{background:var(--primary);color:var(--primary-foreground)}
+.team-room .studio-composer-toolbar .studio-composer-tools{flex-wrap:nowrap}
+.team-send-destination{font-size:10px;color:var(--muted-foreground);max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.team-tool-batch{align-items:flex-start;min-width:0;max-width:100%}
+.team-tool-batch>div,.team-message-body{min-width:0;max-width:100%}
+.team-tool-record{min-width:0;max-width:100%;align-items:center}
+.team-tool-record span:first-child{min-width:0;overflow-wrap:anywhere}
+.team-tool-record span:not(:first-child){flex:none;white-space:nowrap}
+.team-message-scroll{overflow-y:auto;overflow-x:hidden}
+.team-message-text{min-width:0;max-width:100%;font-size:14px;line-height:1.75;white-space:normal;overflow-wrap:anywhere;word-break:break-word}
+.team-message-text :is(a,code){white-space:normal;overflow-wrap:anywhere;word-break:break-word}
+.team-message-text pre,.team-message-detail{min-width:0;max-width:100%;overflow-x:auto}
+.team-message-text pre code{white-space:pre}
+.team-message-by strong{overflow-wrap:anywhere}
+.team-interrupted-tag{font-size:10px;color:var(--muted-foreground)}
+.integrated-member>span:nth-child(2){max-width:140px}
+
+.team-handoff,.team-handoff p{min-width:0;overflow-wrap:anywhere;word-break:break-word}.team-handoff>div{min-width:0}.team-handoff button{max-width:100%;min-width:0;white-space:normal;text-align:left}

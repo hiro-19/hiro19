@@ -1,0 +1,56 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {Pool} from 'pg';
+import {randomUUID,createHash} from 'node:crypto';
+import {mkdtemp,mkdir,writeFile,symlink,readdir,rm} from 'node:fs/promises';
+import path from 'node:path';
+import {loadConfig} from '../src/config.ts';
+import {runMigrations} from '../src/db/migrate.ts';
+import {WindowsService} from '../src/domains/windows/service.ts';
+import {registerWindowsTools,seedWindowsTools} from '../src/domains/windows/tools.ts';
+import {assembleTools} from '../src/domains/tools/assembly.ts';
+import {getTool} from '../src/domains/tools/gate.ts';
+
+test('ordinary tasks prepare a workspace sample through worker tools and retain the fixed target',{timeout:60000},async()=>{
+ const schema='windows_prepare_'+process.pid+'_'+Date.now(),admin=new Pool({connectionString:loadConfig().database.dsn}),dir=await mkdtemp('/tmp/windows-prepare-');let db:Pool|undefined;
+ try{
+  await admin.query('CREATE SCHEMA '+schema);db=new Pool({connectionString:loadConfig().database.dsn,options:'-c search_path='+schema});await runMigrations(db);
+  const w=new WindowsService(db,dir);registerWindowsTools(w);await seedWindowsTools(db);
+  const p=await w.claim((await w.enrollment()).code,'Test Windows'),device=(await w.devices())[0];
+  const connection=await w.connect(p.token,{instance_id:randomUUID(),protocol_version:1,identity:'test-machine'});
+  await w.heartbeat(p.token,{epoch:connection.epoch,descriptor:{identity:'test-machine',boot_id:'boot-1',desktop:{id:'2:user',interactive:true,locked:false,bounds:{x:0,y:0,width:1280,height:800}},capabilities:{desktop:{state:'supported'}}}});
+  const x=(await db.query("INSERT INTO explorations(goal) VALUES('ordinary URL task') RETURNING id")).rows[0].id;
+  const task=Number((await db.query("INSERT INTO tasks(name,goal,exploration_id,status,queued) VALUES('ordinary task','download an EXE',$1,'running',false) RETURNING id",[x])).rows[0].id);
+  const intent=Number((await db.query("INSERT INTO exploration_nodes(task_id,exploration_id,kind,state,title) VALUES($1,$2,'intent','running','install and inspect') RETURNING id",[task,x])).rows[0].id);
+  const ctx={taskId:task,intentId:intent,agentKey:'worker',businessKind:'worker',businessId:`task-${task}-intent-${intent}`,runId:'test-generation',workerName:'worker-1'};
+  const root=path.join(dir,'workspace','tasks',String(task));await mkdir(path.join(root,'downloads'),{recursive:true});
+  const bytes=Buffer.from('MZordinary sample'),sha=createHash('sha256').update(bytes).digest('hex');
+  await writeFile(path.join(root,'downloads','sample.exe'),bytes);
+  const tools=await assembleTools(db,['windows_package','windows_session'],ctx,{rules:[{toolPattern:/.*/,action:'allow'}]});
+  const pkg=tools.find(t=>t.name==='windows_package')!,session=tools.find(t=>t.name==='windows_session')!;
+  await assert.rejects(()=>session.execute('before-prepare',{action:'acquire'}),/WINDOWS_NOT_CONFIGURED.*prepare/,'structured Windows errors must remain tool errors with recovery guidance');
+  await assert.rejects(()=>pkg.execute('no-default',{action:'prepare',latest:true}),/DEVICE_NOT_SELECTED/);
+  assert.equal((await db.query('SELECT count(*) n FROM windows_packages')).rows[0].n,'0');
+  await w.select(device.id,(await w.selection()).revision);
+  await assert.rejects(()=>pkg.execute('wrong-hash',{action:'prepare',latest:true,sha256:'0'.repeat(64)}),/PACKAGE_HASH_MISMATCH/);
+  await assert.rejects(()=>pkg.execute('outside',{action:'prepare',path:'/etc/passwd'}),/INVALID_PACKAGE/);
+  await symlink('/etc/passwd',path.join(root,'downloads','escape.exe'));
+  await assert.rejects(()=>pkg.execute('escape',{action:'prepare',path:'downloads/escape.exe'}),/INVALID_PACKAGE/);
+  await writeFile(path.join(root,'downloads','invalid.exe'),'not PE');
+  await assert.rejects(()=>pkg.execute('invalid',{action:'prepare',path:'downloads/invalid.exe'}),/INVALID_PACKAGE/);
+  const result=await pkg.execute('prepare',{action:'prepare',path:'downloads/sample.exe',sha256:sha});
+  const prepared=JSON.parse((result.content[0] as any).text);assert.equal(prepared.ok,true);assert.equal(prepared.target.device_id,device.id);assert.equal(prepared.target.sha256,sha);
+  await w.select(null,(await w.selection()).revision);
+  const again=await pkg.execute('same-sample',{action:'prepare',path:path.join(root,'downloads/sample.exe')});assert.equal(JSON.parse((again.content[0] as any).text).reused,true,'retry preserves original device even if default changes');
+  const concurrent=await Promise.all([w.prepareTask(task,{path:'downloads/sample.exe'},intent),w.prepareTask(task,{path:'downloads/sample.exe'},intent)]);assert.ok(concurrent.every(v=>v.reused));
+  assert.equal((await db.query('SELECT count(*) n FROM windows_packages')).rows[0].n,'1');assert.equal((await readdir(path.join(dir,'windows','packages'))).length,1);
+  await writeFile(path.join(root,'downloads','other.exe'),'MZother');
+  await assert.rejects(()=>pkg.execute('replace',{action:'prepare',path:'downloads/other.exe'}),/WINDOWS_TARGET_CONFLICT/);
+  const acquired=await session.execute('acquire',{action:'acquire'});assert.equal(JSON.parse((acquired.content[0] as any).text).state,'starting');
+  assert.equal((await w.taskView(task)).used,true);
+  await db.query('UPDATE tasks SET paused=true WHERE id=$1',[task]);
+  const paused=await getTool('windows_package')!.execute({action:'prepare',path:'downloads/sample.exe'},ctx) as any;assert.equal(paused.error,'TASK_NOT_ACTIVE','worker cannot prepare a paused task');
+  const repaired=await w.prepareTask(task,{path:'downloads/sample.exe'});assert.equal(repaired.reused,true,'administrative repair keeps paused state');
+  assert.equal((await db.query('SELECT paused FROM tasks WHERE id=$1',[task])).rows[0].paused,true);
+ }finally{await db?.end();await admin.query('DROP SCHEMA IF EXISTS '+schema+' CASCADE');await admin.end();await rm(dir,{recursive:true,force:true});}
+});

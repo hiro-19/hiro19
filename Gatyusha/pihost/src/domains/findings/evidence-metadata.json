@@ -1,0 +1,113 @@
+[
+  {
+    "key": "get_finding_traffic",
+    "description": "读取漏洞已绑定的真实流量证据，不依赖捕获开关。finding_id 使用 report_finding JSON 返回的独立漏洞记录 ID（不是第一行的探索节点 ID）。先不传 binding_id 获取清单及 version；空清单是正常情况，TCP 等非 HTTP 漏洞或未采集时仍可依据文字/命令证据编写报告，不强制绑定。有绑定时按 binding_id、side(request/response)、offset 分段读取正文。写报告时将读取的 version 作为 evidence_version 传给 update_finding_report，后者 finding_id 仍使用探索节点 ID。",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "finding_id": {
+          "type": "string",
+          "description": "独立漏洞记录 ID"
+        },
+        "binding_id": {
+          "type": "string",
+          "description": "清单里的绑定 ID，省略则返回清单"
+        },
+        "side": {
+          "type": "string",
+          "description": "request 或 response，默认 response"
+        },
+        "offset": {
+          "type": "integer"
+        },
+        "length": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "finding_id"
+      ]
+    },
+    "agents": [
+      "auto",
+      "reporter",
+      "worker",
+      "planner",
+      "mainagent",
+      "pentest"
+    ]
+  },
+  {
+    "key": "bind_finding_traffic",
+    "description": "为已登记漏洞补绑经核实的真实 HTTP 流量。finding_id 使用独立漏洞记录 ID；不要传探索节点 ID。同批引用全部成功或全部失败，重复引用不覆盖已有说明。补绑会使已有报告标记待更新；不要为补包重新探测或重复创建漏洞。",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "finding_id": {
+          "type": "string",
+          "description": "独立漏洞记录 ID，从 list_task_findings / get_task_node_detail 的 finding_id 字段读取"
+        },
+        "traffic_refs": {
+          "type": "array",
+          "description": "可选：已核实且对应本提示中具体漏洞的流量引用，保留顺序；交接后 report_finding 可传 evidence_hint_id 携带这些引用。",
+          "items": {
+            "type": "object",
+            "properties": {
+              "traffic_id": {
+                "type": "string",
+                "description": "真实流量 ID"
+              },
+              "role": {
+                "type": "string",
+                "description": "baseline / proof / verification / supporting"
+              },
+              "note": {
+                "type": "string",
+                "description": "该流量支持什么结论"
+              }
+            },
+            "required": [
+              "traffic_id"
+            ]
+          }
+        }
+      },
+      "required": [
+        "finding_id",
+        "traffic_refs"
+      ]
+    },
+    "agents": [
+      "reporter"
+    ]
+  },
+  {
+    "key": "update_finding_report",
+    "description": "为已登记的漏洞写入/更新【详细报告】(Markdown 全文,整段覆盖旧内容)。finding_id 传 report_finding 返回的那个 id(\"finding recorded: <id>\" 里的数字)。报告建议包含:漏洞概述、影响与危害、复现步骤、证据/PoC、修复建议。",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "finding_id": {
+          "type": "integer",
+          "description": "目标漏洞 id(report_finding 返回的 id)"
+        },
+        "report": {
+          "type": "string",
+          "description": "详细报告全文,Markdown 格式"
+        },
+        "evidence_version": {
+          "type": "integer",
+          "description": "get_finding_traffic 返回的证据 version；用于防止报告覆盖新的证据变更"
+        }
+      },
+      "required": [
+        "finding_id",
+        "report"
+      ]
+    },
+    "agents": [
+      "auto",
+      "reporter"
+    ]
+  }
+]

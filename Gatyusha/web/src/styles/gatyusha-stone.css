@@ -1,0 +1,146 @@
+/* The default Gatyusha workspace uses a quiet mineral surface.
+   Alternate theme presets retain their own palettes. */
+html:root[data-theme-preset="default"] {
+  --background: #e9ece3;
+  --foreground: #26372c;
+  --card: #f8f8f2;
+  --card-foreground: #26372c;
+  --popover: #f8f8f2;
+  --popover-foreground: #26372c;
+  --primary: #365f46;
+  --primary-foreground: #f7f6ec;
+  --secondary: #e1e6d9;
+  --secondary-foreground: #304335;
+  --muted: #e2e7dc;
+  --muted-foreground: #626e61;
+  --accent: #dce4d5;
+  --accent-foreground: #2f4937;
+  --border: #cdd5c5;
+  --input: #c8d1bf;
+  --ring: #6c8769;
+  --sidebar: #e1e6d9;
+  --sidebar-foreground: #304335;
+  --sidebar-primary: #365f46;
+  --sidebar-primary-foreground: #f7f6ec;
+  --sidebar-accent: #d3ddcc;
+  --sidebar-accent-foreground: #2f4937;
+  --sidebar-border: #c7d0bf;
+  --sidebar-ring: #6c8769;
+  --chart-1: #4e7456;
+  --chart-2: #80987a;
+  --chart-3: #a48f63;
+  --chart-4: #b27f67;
+  --chart-5: #728986;
+}
+
+html:root[data-theme-preset="default"].dark {
+  --background: #101a14;
+  --foreground: #e7e8db;
+  --card: #17251c;
+  --card-foreground: #e7e8db;
+  --popover: #1b2b20;
+  --popover-foreground: #e7e8db;
+  --primary: #b2c3a2;
+  --primary-foreground: #142018;
+  --secondary: #25372a;
+  --secondary-foreground: #e0e5d5;
+  --muted: #223326;
+  --muted-foreground: #a5b19e;
+  --accent: #2b4030;
+  --accent-foreground: #e7e8db;
+  --border: #334536;
+  --input: #3c5140;
+  --ring: #9eb58e;
+  --sidebar: #142219;
+  --sidebar-foreground: #dce2d0;
+  --sidebar-primary: #b2c3a2;
+  --sidebar-primary-foreground: #142018;
+  --sidebar-accent: #293d2d;
+  --sidebar-accent-foreground: #e7e8db;
+  --sidebar-border: #334536;
+  --sidebar-ring: #9eb58e;
+  --chart-1: #adc5a0;
+  --chart-2: #829d80;
+  --chart-3: #bca574;
+  --chart-4: #c59177;
+  --chart-5: #85aaa2;
+}
+
+html:root[data-theme-preset="default"] body {
+  --gatyusha-glass: var(--sidebar);
+  --gatyusha-line: var(--border);
+  background: var(--background);
+}
+
+html:root[data-theme-preset="default"] [data-slot="sidebar-wrapper"] {
+  background: var(--background);
+}
+
+html:root[data-theme-preset="default"] [data-slot="sidebar-inner"] {
+  background-image: linear-gradient(#e1e6d9eb, #e1e6d9eb), url("/brand/forest-stone-v1.webp");
+  background-size: auto, auto 100vh;
+  background-position: center, left top;
+  border-color: var(--sidebar-border);
+  box-shadow: inset -1px 0 #ffffff30;
+  backdrop-filter: none;
+}
+
+html:root[data-theme-preset="default"].dark [data-slot="sidebar-inner"] {
+  background-image: linear-gradient(#142219b8, #142219e8), url("/brand/forest-stone-v1.webp");
+  box-shadow: inset -1px 0 #c7c4a608;
+}
+
+html:root[data-theme-preset="default"] .app-main-surface {
+  background-color: var(--background);
+}
+
+html:root[data-theme-preset="default"] .app-main-surface::before {
+  position: fixed;
+  inset: 0;
+  background: linear-gradient(90deg, #e9ece3f7 12%, #e9ece3eb 60%, #e9ece3de), url("/brand/forest-stone-v1.webp") center / cover;
+  animation: none;
+  transform: none;
+  opacity: 1;
+}
+
+html:root[data-theme-preset="default"].dark .app-main-surface::before {
+  background: linear-gradient(90deg, #101a14f2 12%, #101a14d9 60%, #101a14bd), url("/brand/forest-stone-v1.webp") center / cover;
+}
+
+html:root[data-theme-preset="default"] .app-main-surface::after {
+  content: "";
+  position: fixed;
+  right: -2rem;
+  bottom: -4rem;
+  z-index: 0;
+  width: min(33vw, 32rem);
+  aspect-ratio: 1;
+  pointer-events: none;
+  background: #365f46;
+  mask: url("/brand/mark.svg") center / contain no-repeat;
+  opacity: .025;
+}
+
+html:root[data-theme-preset="default"].dark .app-main-surface::after {
+  background: #c7c8a8;
+  opacity: .035;
+}
+
+html:root[data-theme-preset="default"] .app-topbar {
+  background: var(--card);
+  box-shadow: 0 8px 24px -22px #0b120e70, inset 0 1px #e7e4da10;
+  backdrop-filter: none;
+}
+
+/* Keep the material outside dense data surfaces and sticky action columns. */
+html:root[data-theme-preset="default"] [data-slot="table-container"] {
+  background: var(--card);
+}
+
+@media (max-width: 767px) {
+  html:root[data-theme-preset="default"] .app-main-surface::after {
+    width: 65vw;
+    right: -4rem;
+    opacity: .018;
+  }
+}

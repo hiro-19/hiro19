@@ -1,0 +1,169 @@
+@import "@fontsource-variable/noto-sans";
+@import "@fontsource-variable/noto-sans-arabic";
+@import "@fontsource-variable/noto-sans-devanagari";
+@import "@fontsource-variable/noto-sans-jp";
+@import "@fontsource-variable/noto-sans-kr";
+
+:root {
+  --ui-script-font:
+    "Noto Sans Variable", "Noto Sans Arabic Variable", "Noto Sans Devanagari Variable", "Noto Sans JP Variable",
+    "Noto Sans KR Variable", sans-serif;
+}
+html[lang="ar"] body {
+  font-family: "Noto Sans Arabic Variable", var(--ui-script-font);
+}
+html[lang="hi"] body {
+  font-family: "Noto Sans Devanagari Variable", var(--ui-script-font);
+}
+html[lang="ja"] body {
+  font-family: "Noto Sans JP Variable", var(--ui-script-font);
+}
+html[lang="ko"] body {
+  font-family: "Noto Sans KR Variable", var(--ui-script-font);
+}
+html[lang="el"] body {
+  font-family: "Noto Sans Variable", var(--ui-script-font);
+}
+.language-switcher {
+  min-width: 0;
+  max-width: 100%;
+}
+.language-switcher label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--background);
+  color: var(--foreground);
+}
+.language-switcher select {
+  min-width: 0;
+  max-width: 11rem;
+  background: transparent;
+  color: inherit;
+  font-family: var(--ui-script-font);
+  font-size: 13px;
+  cursor: pointer;
+}
+.language-switcher option {
+  color: var(--foreground);
+  background: var(--background);
+  font-size: 14px;
+}
+.language-switcher [role="alert"] {
+  display: block;
+  font-size: 12px;
+  color: var(--destructive);
+}
+.gatyusha-entry-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.gatyusha-entry-actions .language-switcher label {
+  background: #102219b3;
+  color: #f1f2eb;
+  border-color: #838b8059;
+}
+.i18n-initial-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 100dvh;
+  font-size: 18px;
+}
+.i18n-initial-loading > span {
+  width: 20px;
+  height: 20px;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: i18n-spin 0.8s linear infinite;
+}
+@keyframes i18n-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .i18n-initial-loading > span {
+    animation: none;
+  }
+}
+[dir="rtl"] nav .lucide-chevron-right,
+[dir="rtl"] nav .lucide-arrow-left {
+  transform: scaleX(-1);
+}
+pre,
+code,
+kbd,
+samp,
+.i18n-ltr {
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: left;
+}
+input[type="url"],
+input[type="email"],
+input[type="password"],
+input[type="number"] {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+[dir="rtl"] .gatyusha-brand-wordmark {
+  direction: ltr;
+}
+@media (max-width: 540px) {
+  .gatyusha-entry-header {
+    flex-wrap: wrap;
+  }
+  .gatyusha-entry-brand img {
+    max-width: 160px;
+  }
+  .gatyusha-entry-actions {
+    margin-inline-start: auto;
+    gap: 6px;
+  }
+  .language-switcher select {
+    max-width: 8rem;
+  }
+}
+.disclaimer-language {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-inline-end: 22px;
+}
+.disclaimer-language > button {
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.disclaimer-language-note {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  border-inline-start: 2px solid var(--border);
+  padding-inline-start: 10px;
+}
+.gatyusha-disclaimer-footer > div button {
+  white-space: normal;
+  height: auto;
+  min-height: 34px;
+  padding-block: 6px;
+  text-align: center;
+}
+.react-flow,
+.xterm {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+html[dir="rtl"] .gatyusha-main-sidebar [data-slot="sidebar-inner"] {
+  border-width: 0 0 0 1px;
+}

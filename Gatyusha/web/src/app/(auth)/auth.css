@@ -1,0 +1,220 @@
+/* A compact deep-green stone block. Workspace theme styles remain independent. */
+.gatyusha-entry {
+  --entry-bg: #10271d;
+  --entry-text: #e7eadd;
+  --entry-muted: #b0bda7;
+  --entry-line: #64795c;
+  --entry-accent: #becdaa;
+  --entry-field: #0c1e15eb;
+  --entry-stone-shade: #06170f42;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  overflow: hidden;
+  color: var(--entry-text);
+  background-color: var(--entry-bg);
+  background-image: linear-gradient(90deg, #08170fb8, #0d24165c), url("/brand/forest-stone-v1.webp");
+  background-blend-mode: normal;
+  background-size: cover;
+  background-position: center;
+}
+html.dark .gatyusha-entry {
+  --entry-bg: #0b1710;
+  --entry-stone-shade: #06170f61;
+}
+.gatyusha-entry-art {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 42%, #c6c69d09, transparent 60%), linear-gradient(180deg, transparent 65%, #06110b70);
+}
+.gatyusha-entry-header {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 32px 48px;
+}
+.gatyusha-entry-brand {display: flex; align-items: center; gap: 12px;}
+.gatyusha-entry-brand img {width: 200px; height: auto; object-fit: contain;}
+.gatyusha-entry-theme {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid #838b8059;
+  border-radius: 10px;
+  background: #102219b3;
+  color: #d2d6cf;
+  cursor: pointer;
+  transition: color .18s, border-color .18s;
+}
+.gatyusha-entry-theme:hover {color: #f1f2eb; border-color: #aab2a480;}
+.gatyusha-entry-theme:focus-visible, .gatyusha-entry-reveal:focus-visible {outline: 2px solid var(--entry-accent); outline-offset: 4px;}
+.gatyusha-entry-theme svg {width: 17px; height: 17px;}
+.gatyusha-entry-sun {display: none;}
+html.dark .gatyusha-entry-sun {display: block;}
+html.dark .gatyusha-entry-moon {display: none;}
+.gatyusha-entry-main {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 24px 24px 80px;
+}
+.gatyusha-entry-card {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  max-width: 480px;
+  padding: 40px;
+  overflow: hidden;
+  border: 1px solid #79926980;
+  border-inline-end-color: #071a10bf;
+  border-bottom: 5px solid #071a10;
+  border-radius: 13px 17px 12px 15px;
+  background: #183a29;
+  box-shadow: 0 3px 0 #81926940, 0 26px 64px -18px #030c07cf, inset 0 1px #d9dec033, inset 1px 0 #c1cab01a;
+  animation: entry-appear .35s ease-out;
+}
+.gatyusha-entry-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(var(--entry-stone-shade), var(--entry-stone-shade)), url("/brand/marble-panel-v2.webp") center / cover;
+}
+.gatyusha-entry-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  box-shadow: inset 0 -5px 10px #020d064d, inset -3px 0 7px #020d0640;
+}
+.gatyusha-entry-emblem {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-bottom: 18px;
+  border: 1px solid #a4afa24d;
+  border-radius: 10px;
+  background: #102219a6;
+  color: #c3ccbe;
+  box-shadow: inset 0 1px 3px #03090b40;
+}
+.gatyusha-entry-emblem svg {width: 19px; height: 19px; stroke-width: 1.6;}
+.gatyusha-entry-heading h1 {margin: 0; color: var(--entry-text); font-size: 26px; font-weight: 550; line-height: 1.35; letter-spacing: -.5px;}
+.gatyusha-entry-form {display: flex; flex-direction: column; gap: 20px; margin-top: 26px;}
+.gatyusha-entry-field {display: flex; flex-direction: column; gap: 8px;}
+.gatyusha-entry-field label {color: var(--entry-text); font-size: 13px; font-weight: 500;}
+.gatyusha-entry-input {position: relative;}
+.gatyusha-entry .gatyusha-entry-input input {
+  height: 50px;
+  min-height: 50px;
+  padding: 0 46px 0 15px;
+  border: 1px solid var(--entry-line);
+  border-top-color: #0a1113;
+  border-inline-start-color: #0c1315;
+  border-radius: 8px;
+  background: var(--entry-field);
+  color: var(--entry-text);
+  font-size: 14px;
+  box-shadow: inset 0 2px 5px #030d0866, 0 1px #b9c1b514;
+  transition: border-color .16s, box-shadow .16s;
+}
+.gatyusha-entry .gatyusha-entry-input input::placeholder {color: var(--entry-muted); opacity: 1;}
+.gatyusha-entry .gatyusha-entry-input input:focus-visible {outline: none; border-color: var(--entry-accent); box-shadow: 0 0 0 2px #c8d0c01a, inset 0 2px 4px #030d084d;}
+.gatyusha-entry .gatyusha-entry-input input[aria-invalid=true] {border-color: #d1787d;}
+.gatyusha-entry .gatyusha-entry-input input:disabled {opacity: .6;}
+.gatyusha-entry-reveal {position: absolute; top: 6px; inset-inline-end: 6px; display: grid; place-items: center; width: 38px; height: 38px; border: 0; border-radius: 7px; background: transparent; color: var(--entry-muted); cursor: pointer;}
+.gatyusha-entry-reveal:hover {background: #c3ccbd0d; color: var(--entry-text);}
+.gatyusha-entry-reveal svg {width: 17px; height: 17px; stroke-width: 1.7;}
+.gatyusha-entry-reveal:disabled {cursor: default; opacity: .5;}
+.gatyusha-entry-caps {display: flex; align-items: center; gap: 5px; margin: 0; color: var(--entry-muted); font-size: 11px; line-height: 1.5;}
+.gatyusha-entry-caps svg {width: 12px; height: 12px;}
+.gatyusha-entry .gatyusha-entry-submit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  height: 50px;
+  min-height: 50px;
+  padding: 0 16px;
+  border: 1px solid #a4ada2;
+  border-radius: 8px;
+  background: linear-gradient(#c1cfaa, #a4b890);
+  color: #151c1a;
+  font-size: 14px;
+  font-weight: 550;
+  letter-spacing: .2px;
+  box-shadow: 0 4px 10px -5px #03090b99, inset 0 1px #f1f2e880, inset 0 -1px #49544b66;
+  transition: background .16s, box-shadow .16s;
+}
+.gatyusha-entry .gatyusha-entry-submit:hover {background: linear-gradient(#d0daba, #bccba5); box-shadow: 0 5px 14px -5px #03090b99, inset 0 1px #f1f2e880;}
+.gatyusha-entry .gatyusha-entry-submit:disabled {opacity: .45; box-shadow: none;}
+.gatyusha-entry .gatyusha-entry-submit svg {width: 16px; height: 16px;}
+.gatyusha-entry-error {display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 11px 12px; overflow-wrap: anywhere; border: 1px solid #b363685c; border-radius: 8px; background: #a5343b26; color: #f0b6b9; font-size: 12px; line-height: 1.65;}
+.gatyusha-entry-error svg {flex-shrink: 0; width: 15px; height: 15px; margin-top: 2px;}
+.gatyusha-entry-recovery {display: flex; flex-direction: column; gap: 16px; margin-top: 26px;}
+.gatyusha-entry-note {margin: 0; color: var(--entry-muted); font-size: 12px;}
+.gatyusha-entry-connection {display: flex; align-items: center; gap: 10px; min-height: 157px; color: var(--entry-muted); font-size: 12px;}
+.gatyusha-entry-connection svg {width: 17px; height: 17px; color: var(--entry-accent);}
+.gatyusha-entry-spin {animation: entry-spin 1s linear infinite;}
+@keyframes entry-appear {from {opacity: 0; transform: translateY(6px);} to {opacity: 1; transform: translateY(0);}}
+@keyframes entry-spin {to {transform: rotate(360deg);}}
+@media (max-width: 640px) {
+  .gatyusha-entry-header {padding: 24px; gap: 16px;}
+  .gatyusha-entry-main {padding: 24px 20px 64px;}
+  .gatyusha-entry-card {padding: 32px 28px;}
+  .gatyusha-entry-heading h1 {font-size: 25px;}
+  .gatyusha-entry .gatyusha-entry-input input {font-size: 16px;}
+}
+@media (max-width: 360px) {
+  .gatyusha-entry-header {padding: 20px;}
+  .gatyusha-entry-main {padding-inline: 16px;}
+  .gatyusha-entry-card {padding: 30px 24px;}
+}
+@media (max-height: 800px) and (min-width: 641px) {
+  .gatyusha-entry-header {padding-block: 24px;}
+  .gatyusha-entry-main {padding-top: 16px; padding-bottom: 48px;}
+  .gatyusha-entry-card {padding: 32px 40px;}
+  .gatyusha-entry-form {gap: 18px; margin-top: 24px;}
+  .gatyusha-entry-emblem {margin-bottom: 16px;}
+}
+@media (prefers-reduced-motion: reduce) {
+  .gatyusha-entry-card, .gatyusha-entry-spin {animation: none;}
+  .gatyusha-entry * {transition: none !important;}
+}
+
+.gatyusha-entry-consent {display:flex;flex-direction:column;gap:5px;color:var(--entry-muted);font-size:12px;line-height:1.7;}
+.gatyusha-entry-consent button {align-self:flex-start;color:var(--entry-text);text-decoration:underline;text-underline-offset:3px;cursor:pointer;}
+.gatyusha-entry-consent button:disabled {opacity:.5;cursor:wait;}
+.gatyusha-entry-consent-status {display:flex;align-items:center;gap:6px;}
+.gatyusha-entry-consent-status svg {width:14px;height:14px;}
+.gatyusha-disclaimer-footer .gatyusha-disclaimer-reporting {font-size:13px;line-height:1.8;color:var(--foreground);overflow-wrap:anywhere;}
+.gatyusha-disclaimer-dialog {width:calc(100vw - 2rem);max-width:52rem!important;height:min(88dvh,840px);display:flex;flex-direction:column;gap:16px;overflow:hidden;padding:24px;}
+.gatyusha-disclaimer-scroll {flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 16px 12px 4px;font-size:14px;line-height:1.85;overflow-wrap:anywhere;scrollbar-gutter:stable;}
+.gatyusha-disclaimer-scroll:focus-visible {outline:2px solid var(--ring);outline-offset:2px;}
+.gatyusha-disclaimer-scroll h1 {font-size:20px;font-weight:650;margin:0 0 16px;}
+.gatyusha-disclaimer-scroll h2 {font-size:16px;font-weight:650;margin:24px 0 10px;}
+.gatyusha-disclaimer-scroll p {margin:0 0 12px;}
+.gatyusha-disclaimer-scroll ul,.gatyusha-disclaimer-scroll ol {padding-inline-start:24px;margin:8px 0 16px;}
+.gatyusha-disclaimer-scroll li {margin:6px 0;}
+.gatyusha-disclaimer-scroll strong {font-weight:700;}
+.gatyusha-disclaimer-footer {flex-shrink:0;border-top:1px solid var(--border);padding-top:14px;}
+.gatyusha-disclaimer-footer p {font-size:12px;color:var(--muted-foreground);margin:0 0 10px;}
+.gatyusha-disclaimer-footer>div {display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;}
+@media(max-width:540px){.gatyusha-disclaimer-dialog{padding:18px;gap:12px;height:92dvh}.gatyusha-disclaimer-footer>div{flex-direction:column-reverse}.gatyusha-disclaimer-footer>div button{width:100%}}

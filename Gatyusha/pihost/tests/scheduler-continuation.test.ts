@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {Pool} from 'pg';
+import {loadConfig} from '../src/config.ts';
+import {runMigrations} from '../src/db/migrate.ts';
+import {ExplorationService} from '../src/domains/exploration/service.ts';
+import {TaskService} from '../src/domains/tasks/service.ts';
+import {claimNextIntent} from '../src/domains/tasks/host.ts';
+
+test('unfinished work resumes its existing checkpoint without post-completion evidence; duplicate submission reports reuse',async()=>{
+ const config=loadConfig();assert.match(config.database.dsn,/test/i,'use an isolated test database');
+ const schema='scheduler_resume_'+process.pid+'_'+Date.now(),admin=new Pool({connectionString:config.database.dsn});
+ let pool:Pool|undefined;
+ try{
+  await admin.query('CREATE SCHEMA '+schema);pool=new Pool({connectionString:config.database.dsn,options:'-c search_path='+schema});await runMigrations(pool);
+  const tasks=new TaskService(pool,'',()=>{}),created=await tasks.create({name:'local index fixture',goal:'Finish indexing the fixture'});
+  assert.ok(created.ok);const task=Number(created.task.id),graph=new ExplorationService(pool);await graph.ensure(task);
+  await pool.query("UPDATE tasks SET status='running' WHERE id=$1",[task]);
+  const source=await graph.addIntent(task,{summary:'Read the remaining fixture pages',test_key:'fixture-pages',stop_condition:'all fixture pages accounted for'});
+  const duplicate=await graph.submitIntent(task,{summary:'Read the remaining fixture pages',test_key:'fixture-pages'});
+  assert.deepEqual(duplicate,{id:source,outcome:'reused',state:'open',resume_required:false});
+  const firstClaim=await claimNextIntent(pool,task,'worker-1');assert.equal(firstClaim.intentId,source);
+  const fact=await graph.recordFact(task,{summary:'First fixture page indexed',evidence:'fixture page 1',confidence:'observed',intent_id:source});
+  await pool.query("INSERT INTO worker_handoffs(intent_id,task_id,checkpoint) VALUES($1,$2,'{\"progress\":\"page 1 saved\",\"next_step\":\"read page 2\"}')",[source,task]);
+  await pool.query("UPDATE exploration_nodes SET state='blocked',blocked_reason='worker_turn_budget',payload=payload||'{\"worker_completion\":{\"outcome\":\"budget_limited\"}}',updated_at=now() WHERE id=$1",[source]);
+  const reused=await graph.submitIntent(task,{summary:'Read the remaining fixture pages',test_key:'fixture-pages'});
+  assert.deepEqual(reused,{id:source,outcome:'reused',state:'blocked',resume_required:true});
+  const resumed=await graph.resumeIntent(task,source,{reason:'The previous execution saved page 1 before its budget ended',next_step:'Read fixture page 2',evidence_ids:[fact]});
+  assert.deepEqual(resumed,{id:source,outcome:'resumed',state:'open'});
+  assert.equal((await pool.query('SELECT checkpoint FROM worker_handoffs WHERE intent_id=$1',[source])).rows[0].checkpoint.progress,'page 1 saved');
+  assert.equal((await claimNextIntent(pool,task,'worker-2')).intentId,source);
+  assert.equal(Number((await pool.query('SELECT attempts FROM exploration_nodes WHERE id=$1',[source])).rows[0].attempts),2);
+  await pool.query("UPDATE exploration_nodes SET state='blocked' WHERE id=$1",[source]);
+  await pool.query('UPDATE tasks SET paused=true WHERE id=$1',[task]);
+  await assert.rejects(graph.resumeIntent(task,source,{reason:'try to continue',next_step:'read page 2'}),/暂停|终态/);
+  await pool.query("UPDATE tasks SET paused=false,status='failed' WHERE id=$1",[task]);
+  await assert.rejects(graph.resumeIntent(task,source,{reason:'try to continue',next_step:'read page 2'}),/暂停|终态/);
+  await pool.query("UPDATE tasks SET status='running' WHERE id=$1",[task]);
+  await pool.query("UPDATE exploration_nodes SET state='done',payload=payload-'worker_completion' WHERE id=$1",[source]);
+  await assert.rejects(graph.resumeIntent(task,source,{reason:'repeat accepted work',next_step:'read the same pages'}),/已验收/);
+  assert.equal((await graph.submitIntent(task,{summary:'Read the remaining fixture pages',test_key:'fixture-pages'})).outcome,'reused','an unqualified repeat remains deduplicated');
+  await assert.rejects(graph.submitIntent(task,{summary:'Read the remaining fixture pages',test_key:'fixture-pages',recheck:{kind:'validation_gap',reason:'retry',next_step:'again'}}),/复核需要/);
+  const recheck={kind:'validation_gap',reason:'The prior acceptance only checked the first page rather than the complete fixture index',next_step:'Compare the saved page listing with the full fixture manifest',evidence_ids:[fact]};
+  const reviewed=await graph.submitIntent(task,{summary:'Read the remaining fixture pages',test_key:'fixture-pages',recheck});
+  assert.equal(reviewed.outcome,'created');assert.notEqual(reviewed.id,source,'a concrete validation gap permits a review without a post-completion fact');
+  const concurrent=await graph.submitIntent(task,{summary:'Different words for the same active fixture work',test_key:'fixture-pages',recheck:{...recheck,reason:'Use a separate method to inspect the same currently active direction'}});
+  assert.equal(concurrent.id,reviewed.id);assert.equal(concurrent.outcome,'reused','active work still has one owner even when another review reason is supplied');
+  await pool.query("UPDATE exploration_nodes SET state='done' WHERE id=$1",[reviewed.id]);
+  const repeatedReview=await graph.submitIntent(task,{summary:'Read the remaining fixture pages',test_key:'fixture-pages',recheck});
+  assert.equal(repeatedReview.id,reviewed.id);assert.equal(repeatedReview.outcome,'reused','the same review cannot repeatedly reopen itself after acceptance');
+  const changed=await graph.submitIntent(task,{summary:'Read the remaining fixture pages',test_key:'fixture-pages',recheck:{kind:'method_change',reason:'The saved text index does not expose pagination boundaries, so compare structured metadata instead',next_step:'Read the local metadata manifest and compare its expected page count'}});
+  assert.equal(changed.outcome,'created');assert.notEqual(changed.id,reviewed.id,'an explicit different method can proceed on the known validation gap');
+  const original=(await pool.query('SELECT original_request FROM tasks WHERE id=$1',[task])).rows[0].original_request;
+  assert.equal(original.kind,'direct');assert.match(original.text,/Finish indexing the fixture/);
+ }finally{await pool?.end();await admin.query('DROP SCHEMA IF EXISTS '+schema+' CASCADE');await admin.end();}
+});

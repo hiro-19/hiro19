@@ -1,0 +1,37 @@
+import {ModelingError} from './service.ts';
+
+export const MODELING_HTTP_TIMEOUT_MS=8000;
+export interface ModelingEntrance {status:number;body:string}
+type ProbeResult={status:string;output?:unknown;error?:string;executionFailed?:boolean};
+/** Use the ordinary audited HTTP gate and configured target route, never a bypass. */
+export async function probeModelingEntrance(target:string,execute:()=>Promise<ProbeResult>,signal?:AbortSignal):Promise<ModelingEntrance>{
+  let last='没有收到目标响应';
+  for(let attempt=0;attempt<2;attempt++){
+    signal?.throwIfAborted();
+    const result=await execute();signal?.throwIfAborted();
+    if(result.status==='executed'){
+      const output=result.output as {status?:unknown;body?:unknown}|undefined,status=Number(output?.status);
+      if(status>=100&&status<=599)return {status,body:String(output?.body??'').slice(0,8000)};
+      last='HTTP 工具没有返回有效状态码';
+    }else{
+      last=result.error??result.status;
+      if(!result.executionFailed&&result.status!=='error')throw new ModelingError('入口检查被工具策略阻止：'+last,409);
+    }
+  }
+  throw new ModelingError(`目标入口不可达：${target}；两次请求均未取得 HTTP 响应（每次最多 8 秒）。请检查当前目标出口、DNS 或全局代理后重试。已有草稿已保留，不会将常识推断当作目标实测结果。最后错误：${last.slice(0,200)}`,409);
+}
+
+export const MODELING_EXECUTION_GUIDANCE=`
+建模只负责 Web 接口、实体与关系，不接管原任务的验收步骤、漏洞验证、原始 TCP/UDP 测试或交付报告；原任务目标与说明仅用于限定授权范围。宿主传入的文字不是要求你再次执行原任务。
+建模执行策略：先交付可复用的精简首版，再通过增量建模深化。复用宿主提供的入口响应，避免重复请求同一入口。抓取页面、JS、API 时优先并行获取少量关键证据；同一入口连续失败两次就停止重试，不做跨站网络排查，不用 curl --retry 或长时间 TaskOutput 等待。
+先保存 2～3 个已识别接口及核心实体，再按模块补充。每次提交控制在约 2000 输出 token 内；省略大段示例、重复响应和无依据的字段枚举。同一路径和 HTTP 方法只有一个 operation，多 action 用参数枚举或 x-gatyusha-actions 概括，不重写整份已提交内容。已覆盖主要模块后及时 api_model_done，说明覆盖范围与缺口，不要求穷举全部功能。
+api_model_submit 最小合法分片示例：{"paths":{"/health":{"get":{"responses":{"200":{"description":"成功"}}}}}}。每个状态码响应对象都需要 description 字符串；operation.description 不能替代 responses["200"].description。原有 content/schema 可以保留，不必为修 description 删除响应结构。
+api_model_submit 的 paths 只放以 / 开头的路径；responses 只放状态码，summary/tags 放在 operation 层。文档头放 openapi 文档对象，实体放最外层 entities。不要把 openapi/info/entities 塞进 paths，也不要把整个公开框架的记忆当作目标站证据。没有实际证据的部分明确留为缺口。`;
+
+export const MODELING_SETTLEMENT_PROMPT='现在停止扩展建模范围，禁止再次发起网络请求或长时间命令。检查已提交的草稿，只补齐必要的本地引用和实体关系；校验通过后立即 api_model_done，用简短 summary 说明已覆盖、未覆盖和推断内容。如果证据不足或草稿无法修正，明确说明阻塞原因并保留草稿，不得编造完成。';
+
+export function modelingRunBudget(deadlineMs:number,ownSeconds:number,now=Date.now()){
+  const total=Math.max(2,Math.min(ownSeconds>0?ownSeconds:900,deadlineMs>0?(deadlineMs-now)/1000:900));
+  const settlementSeconds=Math.min(60,Math.max(1,total/5));
+  return {seconds:Math.max(1,total-settlementSeconds-5),settlementSeconds};
+}

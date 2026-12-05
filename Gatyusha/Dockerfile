@@ -1,0 +1,124 @@
+ARG NODE_IMAGE=node:22.23.2-bookworm-slim
+FROM ${NODE_IMAGE} AS backend-deps
+WORKDIR /opt/gatyusha/pihost
+ARG DEBIAN_MIRROR=https://deb.debian.org
+RUN if command -v node >/dev/null; then node -e "require('fs').writeFileSync('/tmp/build-ca.pem',require('tls').rootCertificates.join('\n'))"; else cp /etc/ssl/certs/ca-certificates.crt /tmp/build-ca.pem; fi \
+ && sed -i "s|http://deb.debian.org|${DEBIAN_MIRROR}|g" /etc/apt/sources.list.d/debian.sources && apt-get -o Acquire::https::CaInfo=/tmp/build-ca.pem -o Acquire::Retries=2 -o Acquire::http::Timeout=30 update && apt-get -o Acquire::https::CaInfo=/tmp/build-ca.pem install -y --no-install-recommends ca-certificates python3 make g++ && rm -rf /var/lib/apt/lists/*
+COPY pihost/package.json pihost/package-lock.json ./
+ARG NPM_REGISTRY=https://registry.npmjs.org
+RUN npm ci --registry "$NPM_REGISTRY" --no-audit --no-fund --fetch-retries=1 --fetch-timeout=120000
+FROM backend-deps AS backend-check
+COPY pihost/ ./
+COPY extensions/ /opt/gatyusha/extensions/
+RUN npm run typecheck
+
+FROM ${NODE_IMAGE} AS frontend-build
+WORKDIR /build/web
+ENV NEXT_TELEMETRY_DISABLED=1 HUSKY=0
+COPY web/package.json web/package-lock.json ./
+ARG NPM_REGISTRY=https://registry.npmjs.org
+RUN npm ci --registry "$NPM_REGISTRY" --no-audit --no-fund --fetch-retries=1 --fetch-timeout=120000
+COPY web/ ./
+COPY docs/user-guide/ /build/docs/user-guide/
+COPY pihost/resources/legal/ /build/pihost/resources/legal/
+RUN npm run build:static
+
+FROM golang:1.26-bookworm AS network-build
+WORKDIR /build/pihost
+ARG DEBIAN_MIRROR=https://deb.debian.org
+RUN if command -v node >/dev/null; then node -e "require('fs').writeFileSync('/tmp/build-ca.pem',require('tls').rootCertificates.join('\n'))"; else cp /etc/ssl/certs/ca-certificates.crt /tmp/build-ca.pem; fi \
+ && sed -i "s|http://deb.debian.org|${DEBIAN_MIRROR}|g" /etc/apt/sources.list.d/debian.sources && apt-get -o Acquire::https::CaInfo=/tmp/build-ca.pem -o Acquire::Retries=2 -o Acquire::http::Timeout=30 update && apt-get -o Acquire::https::CaInfo=/tmp/build-ca.pem install -y --no-install-recommends curl python3 unzip && rm -rf /var/lib/apt/lists/*
+COPY pihost/network-runtime/ ./network-runtime/
+COPY pihost/scripts/install-network-runtime.sh ./scripts/install-network-runtime.sh
+ENV GATYUSHA_FRP_DIR=/opt/gatyusha/network GATYUSHA_BUILD_WINDOWS_CONNECTOR=1
+ARG GOPROXY=https://proxy.golang.org,direct
+RUN GOPROXY="$GOPROXY" sh scripts/install-network-runtime.sh
+
+FROM golang:1.26-bookworm AS fingerprint-build
+WORKDIR /build/fingerprint-engine
+ARG GOPROXY=https://proxy.golang.org,direct
+COPY pihost/fingerprint-engine/ ./
+RUN CGO_ENABLED=0 GOPROXY="$GOPROXY" go build -trimpath -o /fingerprint-engine .
+
+FROM ${NODE_IMAGE} AS runtime-base
+ARG DEBIAN_MIRROR=https://deb.debian.org
+RUN if command -v node >/dev/null; then node -e "require('fs').writeFileSync('/tmp/build-ca.pem',require('tls').rootCertificates.join('\n'))"; else cp /etc/ssl/certs/ca-certificates.crt /tmp/build-ca.pem; fi \
+ && sed -i "s|http://deb.debian.org|${DEBIAN_MIRROR}|g" /etc/apt/sources.list.d/debian.sources && apt-get -o Acquire::https::CaInfo=/tmp/build-ca.pem -o Acquire::Retries=2 -o Acquire::http::Timeout=30 update && apt-get -o Acquire::https::CaInfo=/tmp/build-ca.pem install -y --no-install-recommends ca-certificates openssl python3 python3-venv curl git tini iproute2 iputils-ping dnsutils netcat-openbsd socat util-linux file unzip zip && rm -rf /var/lib/apt/lists/*
+WORKDIR /opt/gatyusha/pihost
+COPY --from=backend-check /opt/gatyusha/pihost/node_modules/ ./node_modules/
+COPY pihost/package.json ./
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/gatyusha/browsers
+ARG PLAYWRIGHT_DOWNLOAD_HOST
+RUN PLAYWRIGHT_DOWNLOAD_HOST="$PLAYWRIGHT_DOWNLOAD_HOST" node node_modules/playwright-core/cli.js install --with-deps chromium
+RUN apt-get -o Acquire::Retries=2 update && apt-get install -y --no-install-recommends nmap && rm -rf /var/lib/apt/lists/*
+COPY --from=backend-check /opt/gatyusha/pihost/src/ ./src/
+COPY pihost/migrations/ ./migrations/
+COPY pihost/builtin-skills/ ./builtin-skills/
+COPY pihost/vendor/ ./vendor/
+COPY pihost/scripts/ ./scripts/
+COPY pihost/runtime/ ./runtime/
+COPY android-runtime/ /opt/gatyusha/android-runtime/
+COPY windows-runtime/ /opt/gatyusha/windows-runtime/
+COPY pihost/requirements-search.txt ./requirements-search.txt
+RUN python3 -m venv /opt/gatyusha/search-venv && /opt/gatyusha/search-venv/bin/pip install --no-cache-dir -r requirements-search.txt
+ENV GATYUSHA_SEARCH_PYTHON=/opt/gatyusha/search-venv/bin/python
+COPY pihost/resources/legal/ ./resources/legal/
+COPY extensions/ /opt/gatyusha/extensions/
+COPY docker/ /opt/gatyusha/docker/
+COPY LICENSE /opt/gatyusha/LICENSE
+COPY THIRD_PARTY_NOTICES.md /opt/gatyusha/THIRD_PARTY_NOTICES.md
+COPY --from=network-build /opt/gatyusha/network/ /opt/gatyusha/network/
+ENV NODE_ENV=production GATYUSHA_WEB_DIST=/opt/gatyusha/web GATYUSHA_FRP_DIR=/opt/gatyusha/network GATYUSHA_TOOLS_DIR=/opt/gatyusha/tools
+EXPOSE 18887
+ENTRYPOINT ["/usr/bin/tini","--","node","/opt/gatyusha/docker/entrypoint.mjs"]
+CMD ["node","--import","tsx","src/main.ts"]
+
+FROM runtime-base AS test
+RUN apt-get -o Acquire::Retries=2 update && apt-get install -y --no-install-recommends iptables gcc g++ make procps && rm -rf /var/lib/apt/lists/*
+ENV NODE_ENV=test
+ENV GATYUSHA_FINGERPRINT_ENGINE=/opt/gatyusha/test-tools/fingerprint-engine
+COPY --from=fingerprint-build /fingerprint-engine /opt/gatyusha/test-tools/fingerprint-engine
+COPY --from=network-build /usr/local/go/ /usr/local/go/
+COPY pihost/tests/ ./tests/
+COPY collector/server.mjs collector/schema.sql /opt/gatyusha/collector/
+COPY web/src/ /opt/gatyusha/web/src/
+COPY pihost/tsconfig.json ./
+
+FROM runtime-base AS core
+ARG GATYUSHA_VERSION=0.3.0
+ARG GATYUSHA_COMMIT=local
+LABEL org.opencontainers.image.version=$GATYUSHA_VERSION org.opencontainers.image.revision=$GATYUSHA_COMMIT io.gatyusha.managed-updates="1" io.gatyusha.variant="core"
+COPY --from=frontend-build /build/web/out/ /opt/gatyusha/web/
+
+FROM core AS analysis
+LABEL io.gatyusha.variant="analysis"
+USER root
+ARG DEBIAN_MIRROR=https://deb.debian.org
+RUN if command -v node >/dev/null; then node -e "require('fs').writeFileSync('/tmp/build-ca.pem',require('tls').rootCertificates.join('\n'))"; else cp /etc/ssl/certs/ca-certificates.crt /tmp/build-ca.pem; fi \
+ && sed -i "s|http://deb.debian.org|${DEBIAN_MIRROR}|g" /etc/apt/sources.list.d/debian.sources && apt-get -o Acquire::https::CaInfo=/tmp/build-ca.pem -o Acquire::Retries=2 -o Acquire::http::Timeout=30 update && apt-get -o Acquire::https::CaInfo=/tmp/build-ca.pem install -y --no-install-recommends gcc g++ make python3-dev procps && rm -rf /var/lib/apt/lists/*
+ARG ANALYSIS_COMPONENTS=rea,js,native,android,protocol
+ARG NPM_REGISTRY=https://registry.npmjs.org
+ARG PIP_INDEX_URL=https://pypi.org/simple
+ARG REVERSE_DOWNLOAD_PREFIX=
+RUN GATYUSHA_NPM_REGISTRY="$NPM_REGISTRY" PIP_INDEX_URL="$PIP_INDEX_URL" GATYUSHA_REVERSE_DOWNLOAD_PREFIX="$REVERSE_DOWNLOAD_PREFIX" python3 scripts/install-reverse-runtime.py --components "$ANALYSIS_COMPONENTS"
+
+FROM core AS fingerprints
+LABEL io.gatyusha.variant="fingerprints"
+COPY --from=fingerprint-build /fingerprint-engine /opt/gatyusha/pihost/vendor/fingerprint/fingerprint-engine
+COPY pihost/resources/fingerprints/ /opt/gatyusha/licenses/fingerprints/
+
+FROM analysis AS analysis-fingerprints
+LABEL io.gatyusha.variant="analysis-fingerprints"
+COPY --from=fingerprint-build /fingerprint-engine /opt/gatyusha/pihost/vendor/fingerprint/fingerprint-engine
+COPY pihost/resources/fingerprints/ /opt/gatyusha/licenses/fingerprints/
+
+FROM analysis-fingerprints AS test-analysis
+COPY --from=network-build /usr/local/go/ /usr/local/go/
+RUN apt-get -o Acquire::Retries=2 update && apt-get install -y --no-install-recommends iptables && rm -rf /var/lib/apt/lists/*
+ENV NODE_ENV=test GATYUSHA_REVERSE_INTEGRATION=1
+COPY pihost/tests/ ./tests/
+COPY web/src/ /opt/gatyusha/web/src/
+COPY pihost/tsconfig.json ./
+
+# Plain docker build produces the core platform.
+FROM core AS default

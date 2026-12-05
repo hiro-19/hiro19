@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {Pool} from 'pg';
+import {loadConfig} from '../src/config.ts';
+import {businessInterfaces} from '../src/domains/modeling/asset-catalog.ts';
+import {FingerprintService} from '../src/domains/fingerprints/service.ts';
+test('business catalog preserves observed evidence, model identities and unified rule pagination',async()=>{
+ const pool=new Pool({connectionString:loadConfig().database.dsn}),client=await pool.connect(),checks:string[]=[];
+ try{
+ await client.query('BEGIN');
+ await client.query(`CREATE TEMP TABLE tasks(id bigint,deleted_at timestamptz,status text);
+ CREATE TEMP TABLE assets(id bigint,type text,url text,method text,last_seen timestamptz,task_ids bigint[],technologies text[]);
+ CREATE TEMP TABLE business_systems(id bigint,name text,target text,auth_context text);
+ CREATE TEMP TABLE business_model_runs(task_id bigint,system_id bigint,scope_key text,document jsonb,updated_at timestamptz);
+ CREATE TEMP TABLE task_business_models(task_id bigint,modeling_task_id bigint);
+ INSERT INTO tasks VALUES(1,NULL,'done'),(2,NULL,'running');
+ INSERT INTO business_systems VALUES(1,'订单服务','https://a.test/start','账号A'),(2,'订单服务','https://a.test/start','账号B');
+ INSERT INTO business_model_runs VALUES(1,1,'A','{"servers":[{"url":"https://a.test/api"}],"paths":{"/orders":{"get":{"summary":"订单读取"}},"/other":{"post":{}}}}',now()),(2,2,'B','{"servers":[{"url":"https://a.test/api"}],"paths":{"/orders":{"get":{}}}}',now());
+ INSERT INTO task_business_models VALUES(99,1),(99,2);
+ INSERT INTO assets VALUES(11,'endpoint','https://a.test/api/orders?id=1','GET',now(),'{99}','{}'),(12,'endpoint','https://a.test/api/orders?id=2','GET',now(),'{99}','{}'),(13,'endpoint','https://a.test/api/orders','POST',now(),'{99}','{}'),(14,'endpoint','https://b.test/api/orders','GET',now(),'{88}','{}');`);
+ const fixturePool={query:(...args:any[])=>client.query(...args as [any])} as any;
+ const catalog=await businessInterfaces(fixturePool,{task:99,query:'',page:1});
+ assert.equal(catalog.total,3);
+ const match=catalog.items.find((x:any)=>x.method==='GET'&&x.url==='https://a.test/api/orders')!;
+ assert.equal(match.observations.length,2);assert.equal(match.models.length,2);
+ assert.deepEqual(match.models.map((x:any)=>x.auth_context).sort(),['账号A','账号B']);
+ assert.ok(catalog.items.some((x:any)=>x.method==='POST'&&x.observations.length===1));
+ assert.ok(catalog.items.some((x:any)=>x.url.endsWith('/other')&&x.observations.length===0));
+ assert.equal((await businessInterfaces(fixturePool,{task:88,query:'',page:1})).total,1);
+ checks.push('catalog merges query variants and model definitions, retains observations and identities, separates methods/hosts/task scope and model-only routes');
+ await client.query(`CREATE TEMP TABLE fingerprint_rules(id text,family text,name text,compile_status text);INSERT INTO fingerprint_rules SELECT i::text,CASE WHEN i%2=0 THEN 'ehole' ELSE 'goby' END,'产品'||i,'ready' FROM generate_series(1,70) i;`);
+ const service=Object.create(FingerprintService.prototype);Object.defineProperty(service,'pool',{value:fixturePool});
+ const first=await service.list(undefined,'','',0),second=await service.list(undefined,'','',50);
+ assert.equal(first.total,70);assert.equal(first.rules.length,50);assert.equal(second.rules.length,20);assert.equal(new Set([...first.rules,...second.rules].map((x:any)=>x.id)).size,70);
+ assert.equal((await service.list('ehole','','',0)).total,35);assert.equal((await service.list(undefined,'产品1','ready',0)).total,11);
+ let imported:any[]=[];const native=Object.create(FingerprintService.prototype);
+ native.changeRules=async(fn:any)=>fn({});native.insert=async(_c:any,r:any[])=>{imported=r;};
+ await native.import('ehole',{format:'gatyusha-fingerprint-rules-v1',rules:[{family:'ehole',name:'样本',raw:{cms:'样本',method:'keyword',location:'body',keyword:['hello']}},{family:'wappalyzer',name:'样本',raw:{html:['hello']}}]});
+ assert.equal(imported.length,2);assert.deepEqual([...new Set(imported.map(r=>r.family))].sort(),['ehole','wappalyzer']);
+ checks.push('unified native fingerprint import preserves each rule format');
+ checks.push('unified fingerprint query paginates across families without omissions or duplicate IDs, preserving scoped compatibility');
+ await client.query('ROLLBACK');
+ }finally{await client.query('ROLLBACK').catch(()=>{});client.release();await pool.end();}
+});

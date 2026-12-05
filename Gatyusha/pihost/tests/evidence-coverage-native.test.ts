@@ -1,0 +1,95 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {Pool} from 'pg';
+import {loadConfig} from '../src/config.ts';
+import {runMigrations} from '../src/db/migrate.ts';
+import {AssetContextService} from '../src/domains/assets/context.ts';
+import {ExplorationService} from '../src/domains/exploration/service.ts';
+import {TaskArchives} from '../src/domains/tasks/archives.ts';
+import {mkdtemp,rm,readFile,mkdir} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
+import {createHash} from 'node:crypto';
+const exec=promisify(execFile);
+
+test('coverage requires current-task observed execution receipts and constraints keep trusted provenance',async()=>{
+ const config=loadConfig();assert.match(new URL(config.database.dsn).pathname,/test/i);
+ const schema='evidence_provenance_'+process.pid+'_'+Date.now();
+ const admin=new Pool({connectionString:config.database.dsn,connectionTimeoutMillis:3000});
+ await admin.query('CREATE SCHEMA '+schema);
+ const pool=new Pool({connectionString:config.database.dsn,options:'-c search_path='+schema,connectionTimeoutMillis:3000});
+ const dir=await mkdtemp(path.join(tmpdir(),'gatyusha-evidence-archive-'));
+ try{
+  await runMigrations(pool);
+  const graph=new ExplorationService(pool),coverage=new AssetContextService(pool);
+  const makeTask=async()=>{
+   const eid=Number((await pool.query("INSERT INTO explorations(goal) VALUES('inspect fixture') RETURNING id")).rows[0].id);
+   const request={kind:'conversation',text:'Keep this fixture read only.',conversation_id:42,activity_id:7};
+   return Number((await pool.query("INSERT INTO tasks(exploration_id,name,goal,description,status,original_request) VALUES($1,'fixture','Do not inspect files.','rewritten','running',$2) RETURNING id",[eid,JSON.stringify(request)])).rows[0].id);
+  };
+  const task=await makeTask(),source=await makeTask();
+  const asset=Number((await pool.query("INSERT INTO assets(type,value,url,domain) VALUES('endpoint','https://fixture.example/item','https://fixture.example/item','fixture.example') RETURNING id")).rows[0].id);
+  await pool.query("INSERT INTO task_scope(task_id,kind,domain,source) VALUES($1,'subdomain','fixture.example','manual')",[task]);
+  const receipt=async(taskId:number,result:unknown,tool='Bash')=>Number((await pool.query("INSERT INTO tool_calls(business_kind,business_id,tool_key,params,result,finished_at) VALUES('worker',$1,$2,$3,$4,now()) RETURNING id",['task-'+taskId+'-intent-1',tool,JSON.stringify({command:'inspect https://fixture.example/item'}),JSON.stringify(result)])).rows[0].id);
+  await graph.recordFact(task,{summary:'Inventory lists the route',confidence:'inferred',asset_ids:[asset]});
+  await graph.recordFact(task,{summary:'Unreferenced observation',confidence:'observed',evidence:'unlinked output',asset_ids:[asset]});
+  assert.equal((await coverage.coverage(task)).tested,0,'inventory and unlinked statements do not count as executed');
+  const sourceReceipt=await receipt(source,'source output');
+  await graph.recordFact(source,{summary:'Prior task checked this asset',confidence:'observed',evidence:'source command output',asset_ids:[asset],validation:{tool_call_ids:[sourceReceipt]}});
+  await pool.query('INSERT INTO task_relations(task_id,source_task_id) VALUES($1,$2)',[task,source]);
+  assert.equal((await coverage.coverage(task)).tested,0,'related task history is not this task verification');
+  await assert.rejects(graph.recordFact(task,{summary:'Wrong-task receipt',confidence:'observed',evidence:'output',asset_ids:[asset],validation:{tool_call_ids:[sourceReceipt]}}),/本任务/);
+  const pending=await receipt(task,{content:[{type:'text',text:'Command running in background with ID: task_1'}]});
+  await assert.rejects(graph.recordFact(task,{summary:'Only launched',confidence:'observed',evidence:'accepted',asset_ids:[asset],validation:{tool_call_ids:[pending]}}),/后台运行/);
+  const inventoryReceipt=await receipt(task,{inserted:1},'insert_assets');
+  await assert.rejects(graph.recordFact(task,{summary:'Only inventoried',confidence:'observed',evidence:'inserted asset',asset_ids:[asset],validation:{tool_call_ids:[inventoryReceipt]}}),/清单/);
+  const finished=await receipt(task,{content:[{type:'text',text:'completed fixture observation'}]});
+  const fact=await graph.recordFact(task,{summary:'Observed completed action',confidence:'observed',evidence:'inspect command: completed fixture observation',asset_ids:[asset],validation:{tool_call_ids:[finished]}});
+  const measured=await coverage.coverage(task);assert.equal(measured.tested,1);assert.equal(measured.basis,'current_task_execution_receipts');
+  await pool.query("UPDATE exploration_nodes SET assessment_state='superseded' WHERE id=$1",[fact]);
+  assert.equal((await coverage.coverage(task)).tested,0,'invalidated evidence cannot retain tested status');
+  await pool.query("UPDATE exploration_nodes SET assessment_state='active' WHERE id=$1",[fact]);
+  await pool.query('DELETE FROM tool_calls WHERE id=$1',[finished]);
+  assert.equal((await coverage.coverage(task)).tested,1,'validated receipt snapshot survives normal receipt cleanup');
+  assert.equal((await pool.query('SELECT tool_call_id,receipt FROM asset_test_evidence WHERE fact_id=$1',[fact])).rows[0].tool_call_id,null);
+
+  await assert.rejects(graph.addConstraint(task,{text:'Do not inspect files.',type:'deny',source:{kind:'user',reference:'task.goal',quote:'Do not inspect files.'}},'goals'),/Auto重写/);
+  const original=await graph.addConstraint(task,{text:'Keep this fixture read only.',type:'deny',source:{kind:'user',reference:'task.original_request',quote:'Keep this fixture read only.'}},'goals');
+  assert.equal((await pool.query('SELECT source_kind FROM task_constraints WHERE id=$1',[original])).rows[0].source_kind,'user');
+  const activity=Number((await pool.query("INSERT INTO activity(exploration_id,worker,kind,summary,detail) SELECT exploration_id,'mainagent','user','Do not delete files.','' FROM tasks WHERE id=$1 RETURNING id",[task])).rows[0].id);
+  await graph.addConstraint(task,{text:'Do not delete files.',type:'deny',source:{kind:'user',reference:'activity:'+activity,quote:'Do not delete files.'}},'mainagent');
+  const overview=await graph.overview(task);assert.equal((overview.task as any).original_request.text,'Keep this fixture read only.');
+  assert.equal((overview.user_inputs as any[])[0].source_reference,'activity:'+activity);
+  assert.equal((overview.user_inputs as any[])[0].text,'Do not delete files.');
+  const liveReceipt=await receipt(task,'completed action before archive');
+  const archiveFact=await graph.recordFact(task,{summary:'Second observed completed action',confidence:'observed',evidence:'completed action before archive',asset_ids:[asset],validation:{tool_call_ids:[liveReceipt]}});
+  await pool.query("UPDATE tasks SET status='done' WHERE id=$1",[task]);
+  const archives=new TaskArchives(pool,dir,{isTaskRunning:()=>false,abortTask:()=>{},drainSide:async()=>{}});
+  const queued=await archives.queue(task);await archives.runOne();
+  const archived=await archives.get(Number(queued.id));assert.equal(archived?.state,'ready');
+  assert.equal((archived?.data_counts as any).asset_test_evidence,2,'receipt snapshots are present in the package');
+  assert.equal(Number((await pool.query('SELECT count(*) n FROM asset_test_evidence WHERE task_id=$1',[task])).rows[0].n),0,'fact compaction removes live evidence rows');
+  await pool.query('DELETE FROM tool_calls WHERE id=$1',[liveReceipt]);
+  await archives.queueRestore(Number(queued.id));await archives.runOne();
+  assert.equal(await archives.get(Number(queued.id)),null,'successful restore consumes archive metadata');
+  assert.equal((await coverage.coverage(task)).tested,1,'coverage survives archive and restore');
+  const restored=(await pool.query('SELECT receipt_id,tool_call_id,receipt FROM asset_test_evidence WHERE fact_id=$1',[archiveFact])).rows[0];
+  assert.equal(String(restored.receipt_id),String(liveReceipt));assert.equal(restored.tool_call_id,null,'missing live audit rows do not invalidate a verified receipt snapshot');
+  assert.equal(restored.receipt.id,String(liveReceipt));
+  // An archive created before this table existed has no corresponding file.
+  const legacyTask=await makeTask();await pool.query("UPDATE tasks SET status='done' WHERE id=$1",[legacyTask]);
+  const legacy=await archives.queue(legacyTask);await archives.runOne();
+  const packagePath=(await pool.query('SELECT archive_path FROM task_archives WHERE id=$1',[legacy.id])).rows[0].archive_path;
+  const unpacked=path.join(dir,'legacy-package');await mkdir(unpacked);
+  await exec('tar',['-xzf',packagePath,'-C',unpacked]);await rm(path.join(unpacked,'asset_test_evidence.json'));
+  await exec('tar',['-czf',packagePath,'-C',unpacked,'.']);
+  const checksum=createHash('sha256').update(await readFile(packagePath)).digest('hex');
+  await pool.query('UPDATE task_archives SET sha256=$2 WHERE id=$1',[legacy.id,checksum]);
+  await archives.queueRestore(Number(legacy.id));await archives.runOne();
+  assert.equal(await archives.get(Number(legacy.id)),null,'older packages without execution-evidence files remain restorable');
+ }finally{
+  await pool.end();await admin.query('DROP SCHEMA '+schema+' CASCADE');await admin.end();await rm(dir,{recursive:true,force:true});
+ }
+});

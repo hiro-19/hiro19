@@ -1,0 +1,36 @@
+name: gatyusha-acceptance
+services:
+  tests:
+    image: gatyusha:test
+    build:
+      context: .
+      target: test
+    entrypoint: ["node", "scripts/acceptance.mjs"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      GATYUSHA_ACCEPT_ADMIN_DSN: postgresql://gatyusha:isolated-test-only@postgres:5432/gatyusha_accept_admin
+      GATYUSHA_NETWORK_INTEGRATION: "1"
+      GATYUSHA_NETWORK_RECOVERY: "1"
+      GATYUSHA_LINUX_BUNDLE_TEST: "1"
+    volumes:
+      - ./artifacts/acceptance:/acceptance
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    cap_add: [SYS_ADMIN, NET_ADMIN]
+    security_opt: [seccomp=unconfined]
+    shm_size: 1gb
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: gatyusha_accept_admin
+      POSTGRES_USER: gatyusha
+      POSTGRES_PASSWORD: isolated-test-only
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gatyusha -d gatyusha_accept_admin"]
+      interval: 2s
+      timeout: 5s
+      retries: 20
